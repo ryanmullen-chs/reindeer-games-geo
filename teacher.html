@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reindeer Games — Teacher Host Dashboard</title>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- KaTeX for crisp math rendering -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="lights-strip"></div>
+  <div class="snow-layer" id="snowLayer" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <a class="brand" href="teacher.html">
+      <div class="brand-icon" aria-hidden="true">🎅</div>
+      <div>
+        <div class="brand-title">Reindeer Games</div>
+        <div class="brand-sub">Teacher Host Dashboard</div>
+      </div>
+    </a>
+
+    <div class="topbar-actions">
+      <span class="room-badge hidden" id="hostRoomBadge">ROOM <strong id="hostRoomCodeText">----</strong></span>
+      <span class="status-pill" id="hostConnPill">
+        <span class="status-dot"></span>
+        <span id="hostConnText">Checking...</span>
+      </span>
+      <button type="button" class="btn btn-ghost btn-sm" id="soundToggleBtn">🔔 Sound</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="snowToggleBtn">❄️ Snow</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="historyBtn">📊 Results</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="settingsBtn">⚙️ Sheets</button>
+      <a class="btn btn-ghost btn-sm" href="index.html" target="_blank" rel="noopener">Student View ↗</a>
+    </div>
+  </header>
+
+  <main class="page-shell">
+    <!-- ========== SETUP / START SCREEN ========== -->
+    <section class="card setup-hero" id="setupScreen">
+      <div class="hero-eyebrow">🎄 Classroom Host Console</div>
+      <h1 class="hero-title">Christmas Geometry Jeopardy</h1>
+      <p class="hero-sub">
+        Set up 2–6 teams, pick a 4-character Room Code, and push live geometry &amp; radical problems straight to every student's screen.
+      </p>
+
+      <div class="demo-callout hidden" id="hostDemoCallout">
+        <strong>Running in Local Demo Mode:</strong> Paste your deployed Google Apps Script Web App URL in
+        <button type="button" class="btn btn-ghost btn-sm" id="demoOpenSettingsBtn" style="padding:2px 8px;margin:0 4px;">⚙️ Sheets</button>
+        or in <code>config.js</code> to sync students across devices and save results to Google Drive!
+        You can still play &amp; test with <a href="index.html" target="_blank">index.html</a> open in another tab right now.
+      </div>
+
+      <div class="setup-row">
+        <div class="field">
+          <label for="setupRoomCode">Room Code (4–6 characters)</label>
+          <div style="display:flex; gap:8px;">
+            <input type="text" id="setupRoomCode" class="input code-input" style="font-size:1.3rem;padding:10px;" maxlength="6" value="SNOW" />
+            <button type="button" class="btn btn-ghost" id="randomCodeBtn" title="Generate random code">🎲</button>
+          </div>
+          <div class="code-presets" id="codePresets"></div>
+        </div>
+
+        <div class="field">
+          <label for="setupNotes">Session Label / Class Period <span style="font-weight:500;color:var(--muted);">(logged in Sheet)</span></label>
+          <input type="text" id="setupNotes" class="input" placeholder="e.g., Period 2 — Geometry" maxlength="60" />
+          <div class="muted-text" style="margin-top:6px;">
+            All scores start at <strong>0</strong> and all <strong>25 questions</strong> start ready to play.
+          </div>
+        </div>
+      </div>
+
+      <div class="field" style="margin-top:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <label style="margin:0;">Teams (2–6)</label>
+          <button type="button" class="btn btn-ghost btn-sm" id="setupAddTeamBtn">+ Add Team</button>
+        </div>
+        <div class="team-edit-list" id="setupTeamList"></div>
+      </div>
+
+      <div style="display:flex; flex-wrap:wrap; gap:12px; margin-top:18px;">
+        <button type="button" class="btn btn-gold btn-lg" id="startGameBtn">
+          🚀 Start Game &amp; Open Board
+        </button>
+        <button type="button" class="btn btn-ghost btn-lg hidden" id="resumeGameBtn">
+          ↩ Resume Saved Session
+        </button>
+      </div>
+    </section>
+
+    <!-- ========== ACTIVE DASHBOARD SCREEN ========== -->
+    <section id="dashboardScreen" class="hidden">
+      <!-- Top Session Strip -->
+      <div class="card session-strip">
+        <div class="session-strip-left">
+          <span class="stat-chip">Join Code: <strong id="stripRoomCode">XMAS</strong></span>
+          <span class="stat-chip">Played: <strong id="stripProgress">0 / 25</strong></span>
+          <span class="stat-chip">Students: <strong id="stripParticipants">0</strong></span>
+          <button type="button" class="btn btn-ghost btn-sm" id="copyStudentLinkBtn">📋 Copy Join Link</button>
+          <a class="btn btn-ghost btn-sm hidden" id="openSheetBtn" href="#" target="_blank" rel="noopener">📗 Open Sheet ↗</a>
+        </div>
+
+        <div class="session-strip-right">
+          <button type="button" class="btn btn-ghost btn-sm" id="editTeamsBtn">👥 Edit Teams</button>
+          <button type="button" class="btn btn-crimson btn-sm" id="newSessionBtn">🔄 Start New Session</button>
+        </div>
+      </div>
+
+      <div class="teacher-grid">
+        <!-- 5x5 Jeopardy Board -->
+        <div class="card board-wrap">
+          <div class="jeopardy-board" id="jeopardyBoard"></div>
+          <div class="board-legend">
+            <span>Click any tile to <strong>immediately push</strong> the question to all student screens.</span>
+            <span>5 hidden <strong>🦌 Reindeer Games Challenges</strong> are tucked inside the board!</span>
+          </div>
+        </div>
+
+        <!-- Scoreboard & Controls Sidebar -->
+        <aside class="sidebar">
+          <div class="card sidebar-panel">
+            <div class="panel-header">
+              <h2 class="panel-title">🏆 Live Scoreboard</h2>
+              <span class="muted-text" style="font-size:0.74rem;">Click name to edit</span>
+            </div>
+            <div class="team-score-list" id="teamScoreList"></div>
+          </div>
+
+          <div class="card sidebar-panel">
+            <div class="panel-header">
+              <h2 class="panel-title">📝 Activity Log</h2>
+              <button type="button" class="btn btn-ghost btn-sm" id="refreshLogBtn" style="padding:3px 8px;font-size:0.74rem;">Refresh</button>
+            </div>
+            <div class="event-feed" id="eventFeed">
+              <div class="muted-text">No events yet. Click a tile to begin!</div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <!-- ========== QUESTION & CHALLENGE MODAL ========== -->
+  <div class="modal-backdrop hidden" id="questionModal">
+    <div class="modal-dialog snow-card question-card">
+      <!-- Challenge Splash View inside modal -->
+      <div id="mChallengeSection" class="hidden">
+        <div class="challenge-banner">
+          <div class="challenge-eyebrow">🦌 REINDEER GAMES CHALLENGE!</div>
+          <div class="challenge-icon" id="mChallengeIcon">⏱️</div>
+          <h2 class="challenge-title" id="mChallengeTitle">Five Second Challenge</h2>
+          <p class="challenge-rule" id="mChallengeRule"></p>
+
+          <div style="display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:12px;margin-top:12px;">
+            <div class="mode-toggle" role="group" aria-label="Challenge mode">
+              <button type="button" id="modeBonusBtn" class="is-selected">⭐ Bonus Points</button>
+              <button type="button" id="modeFaceoffBtn">⚔️ Head-to-Head</button>
+            </div>
+          </div>
+
+          <!-- Blind 5-Second Stopwatch (only for Five Second Challenge) -->
+          <div class="stopwatch-panel hidden" id="stopwatchPanel">
+            <div style="font-size:0.84rem;font-weight:800;color:var(--gold-300);text-transform:uppercase;letter-spacing:0.08em;">
+              Blind 5.00s Stopwatch — Display Hides After 1.50s!
+            </div>
+            <div class="stopwatch-display" id="swDisplay">0.00s</div>
+            <div class="stopwatch-meta" id="swMeta">Select a team (optional), then press START or Spacebar.</div>
+
+            <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:12px;">
+              <select id="swTeamSelect" class="select" style="max-width:200px;padding:8px 10px;font-size:0.88rem;"></select>
+              <button type="button" class="btn btn-gold" id="swStartStopBtn">▶ START</button>
+              <button type="button" class="btn btn-ghost" id="swResetBtn">Reset</button>
+            </div>
+
+            <div class="stopwatch-attempts hidden" id="swAttemptsWrap">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <strong style="font-size:0.82rem;color:var(--gold-300);">Attempts Leaderboard (Closest to 5.00s)</strong>
+                <button type="button" class="btn btn-ghost btn-sm" id="swClearAttemptsBtn" style="padding:2px 8px;font-size:0.72rem;">Clear</button>
+              </div>
+              <div id="swAttemptsList"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Award Bonus Points Directly from Challenge Modal -->
+        <div class="control-bar">
+          <div class="control-row">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <label for="challengeBonusInput" style="font-weight:800;font-size:0.88rem;color:var(--ink);">Challenge Bonus:</label>
+              <input type="number" id="challengeBonusInput" class="input input-light" value="200" step="50" style="width:100px;padding:7px 10px;" />
+              <span style="font-weight:700;color:var(--ink-soft);">pts</span>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;">
+              <button type="button" class="btn btn-gold" id="proceedToQuestionBtn">📝 Show Math Question to Class →</button>
+              <button type="button" class="btn btn-ghost" style="color:var(--ink);border-color:#94a3b8;" id="challengeBackToBoardBtn">Back to Board</button>
+            </div>
+          </div>
+          <div class="award-grid" id="challengeAwardGrid"></div>
+        </div>
+      </div>
+
+      <!-- Math Question View inside modal -->
+      <div id="mQuestionSection" class="hidden">
+        <div class="question-meta">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+            <span class="q-cat-pill" id="mCategoryPill">Category</span>
+            <span class="q-challenge-pill hidden" id="mChallengePill">🦌 Reindeer Games</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span class="q-points-pill" id="mPointsPill">100 pts</span>
+          </div>
+        </div>
+
+        <div class="question-text" id="mQuestionText"></div>
+        <div id="mQuestionMedia"></div>
+
+        <!-- Projector-safe answer box: hidden by default until teacher peeks or reveals to class -->
+        <div class="answer-box is-teacher-preview is-preview-hidden" id="mAnswerBox">
+          <div class="answer-header-row">
+            <div class="answer-label" id="mAnswerLabel">🔒 Projector-Safe Mode — Answer Hidden</div>
+            <button type="button" class="btn btn-ghost btn-sm preview-toggle-btn" id="togglePreviewBtn">
+              👁️ Show Teacher Preview
+            </button>
+          </div>
+          <div class="answer-body hidden" id="mAnswerBody">
+            <div class="answer-main" id="mAnswerMain"></div>
+            <div class="answer-solution" id="mAnswerSolution"></div>
+          </div>
+        </div>
+
+        <!-- Teacher Controls -->
+        <div class="control-bar">
+          <div class="control-row">
+            <div style="display:flex;flex-wrap:wrap;gap:8px;">
+              <button type="button" class="btn btn-green" id="revealAnswerBtn">👁️ Reveal Answer to Class</button>
+              <button type="button" class="btn btn-crimson hidden" id="openChallengeFromQBtn">🦌 Open Challenge Screen</button>
+              <button type="button" class="btn btn-ghost" style="color:var(--ink);border-color:#94a3b8;" id="repushBtn">📡 Re-Push</button>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;">
+              <button type="button" class="btn btn-ghost" style="color:var(--ink);border-color:#94a3b8;" id="closeKeepUnusedBtn">Close (Keep Available)</button>
+              <button type="button" class="btn btn-gold" id="backToBoardBtn">✓ Back to Board (Mark Used)</button>
+            </div>
+          </div>
+
+          <div style="font-size:0.82rem;font-weight:800;color:var(--ink-soft);margin-bottom:-6px;">
+            Award or Deduct Question Points:
+          </div>
+          <div class="award-grid" id="questionAwardGrid"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== START NEW SESSION MODAL ========== -->
+  <div class="modal-backdrop hidden" id="newSessionModal">
+    <div class="modal-dialog modal-dialog-sm modal-dark">
+      <button type="button" class="modal-close-btn" id="closeNewSessionModal">×</button>
+      <h2>🔄 Start New Session</h2>
+      <p class="muted-text" style="line-height:1.48;">
+        This will save &amp; archive the current session's final scoreboard to your Google Sheet (<code>Results</code> tab),
+        then <strong style="color:var(--gold-300);">reset every team's score to 0</strong> and
+        <strong style="color:var(--gold-300);">make all 25 questions available again</strong>.
+      </p>
+
+      <label class="checkbox-row">
+        <input type="checkbox" id="nsKeepRoomCode" checked />
+        <span>Keep current Room Code (<strong id="nsCurrentCode">XMAS</strong>) so connected students stay joined!</span>
+      </label>
+
+      <div class="field hidden" id="nsNewCodeField">
+        <label for="nsNewRoomCode">New Room Code</label>
+        <div style="display:flex;gap:8px;">
+          <input type="text" id="nsNewRoomCode" class="input code-input" style="font-size:1.2rem;padding:8px;" maxlength="6" />
+          <button type="button" class="btn btn-ghost" id="nsRandomCodeBtn">🎲</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="nsNotes">New Session Label <span style="font-weight:500;color:var(--muted);">(optional)</span></label>
+        <input type="text" id="nsNotes" class="input" placeholder="e.g., Period 3 — Geometry" maxlength="60" />
+      </div>
+
+      <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:18px;">
+        <button type="button" class="btn btn-ghost" id="cancelNewSessionBtn">Cancel</button>
+        <button type="button" class="btn btn-crimson" id="confirmNewSessionBtn">
+          🔄 Archive &amp; Reset Everything to 0
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== EDIT TEAMS MODAL ========== -->
+  <div class="modal-backdrop hidden" id="editTeamsModal">
+    <div class="modal-dialog modal-dialog-sm modal-dark">
+      <button type="button" class="modal-close-btn" id="closeEditTeamsModal">×</button>
+      <h2>👥 Edit Teams</h2>
+      <p class="muted-text">Add, remove, or rename teams (2–6). Existing scores are preserved.</p>
+      <div class="team-edit-list" id="editTeamsList"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;">
+        <button type="button" class="btn btn-ghost btn-sm" id="modalAddTeamBtn">+ Add Team</button>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="btn btn-ghost" id="cancelEditTeamsBtn">Cancel</button>
+          <button type="button" class="btn btn-gold" id="saveTeamsBtn">Save Teams</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== GOOGLE SHEETS SETTINGS MODAL ========== -->
+  <div class="modal-backdrop hidden" id="settingsModal">
+    <div class="modal-dialog modal-dialog-sm modal-dark">
+      <button type="button" class="modal-close-btn" id="closeSettingsModal">×</button>
+      <h2>⚙️ Google Sheets Connection</h2>
+      <p class="muted-text" style="line-height:1.45;">
+        For permanent classroom use across devices, paste your Web App URL into <code>config.js</code> on GitHub Pages.
+        You can also override or test it right here in this browser.
+      </p>
+
+      <div class="field">
+        <label for="cfgScriptUrl">Apps Script Web App URL (ends in <code>/exec</code>)</label>
+        <input type="url" id="cfgScriptUrl" class="input" placeholder="https://script.google.com/macros/s/.../exec" />
+      </div>
+
+      <div class="field">
+        <label for="cfgSheetUrl">Google Sheet URL <span style="font-weight:500;color:var(--muted);">(optional shortcut link)</span></label>
+        <input type="url" id="cfgSheetUrl" class="input" placeholder="https://docs.google.com/spreadsheets/d/..." />
+      </div>
+
+      <div class="field">
+        <label for="cfgTeacherPin">Teacher PIN <span style="font-weight:500;color:var(--muted);">(only if TEACHER_PIN is set in Apps Script)</span></label>
+        <input type="password" id="cfgTeacherPin" class="input" placeholder="Leave blank if no PIN is configured" />
+      </div>
+
+      <div id="cfgTestResult" class="muted-text" style="min-height:20px;margin-bottom:10px;"></div>
+
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;">
+        <button type="button" class="btn btn-ghost" id="cfgTestBtn">Test Connection</button>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="btn btn-ghost" id="cfgClearBtn">Use Demo Mode</button>
+          <button type="button" class="btn btn-gold" id="cfgSaveBtn">Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== RESULTS HISTORY MODAL ========== -->
+  <div class="modal-backdrop hidden" id="historyModal">
+    <div class="modal-dialog modal-dark">
+      <button type="button" class="modal-close-btn" id="closeHistoryModal">×</button>
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding-right:34px;">
+        <h2 style="margin:0;">📊 Saved Session Results</h2>
+        <button type="button" class="btn btn-ghost btn-sm" id="exportCsvBtn">⬇ Export CSV</button>
+      </div>
+      <p class="muted-text" style="margin-top:6px;">Synced from the <code>Results</code> tab of your Google Sheet (or local browser in Demo Mode).</p>
+      <div id="historyContent" style="max-height:55vh;overflow-y:auto;"></div>
+    </div>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="questions.js"></script>
+  <script src="math-render.js"></script>
+  <script src="store.js"></script>
+  <script src="teacher.js"></script>
+</body>
+</html>

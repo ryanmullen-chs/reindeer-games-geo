@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reindeer Games: Christmas Geometry Jeopardy — Student Screen</title>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- KaTeX for crisp math rendering -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="lights-strip"></div>
+  <div class="snow-layer" id="snowLayer" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <a class="brand" href="index.html">
+      <div class="brand-icon" aria-hidden="true">🦌</div>
+      <div>
+        <div class="brand-title">Reindeer Games</div>
+        <div class="brand-sub">Christmas Geometry Jeopardy · Student</div>
+      </div>
+    </a>
+
+    <div class="topbar-actions">
+      <span class="room-badge hidden" id="studentRoomBadge">ROOM <strong id="studentRoomCodeText">----</strong></span>
+      <span class="status-pill" id="connPill">
+        <span class="status-dot"></span>
+        <span id="connText">Ready</span>
+      </span>
+      <button type="button" class="btn btn-ghost btn-sm" id="snowToggleBtn">❄️ Snow</button>
+      <a class="btn btn-ghost btn-sm" href="teacher.html">Teacher Host →</a>
+    </div>
+  </header>
+
+  <main class="student-shell">
+    <!-- JOIN ROOM SCREEN -->
+    <section class="card join-card" id="joinScreen">
+      <div class="join-emoji" aria-hidden="true">🎄</div>
+      <h1 class="hero-title" style="font-size: 2rem; margin-bottom: 6px;">Join the Game</h1>
+      <p class="muted-text" style="margin: 0 0 20px;">
+        Enter the 4-character Room Code shown on your teacher's screen.
+      </p>
+
+      <div class="demo-callout hidden" id="studentDemoNotice">
+        <strong>Demo Mode:</strong> No Google Apps Script URL is set in <code>config.js</code> yet.
+        You can still test live sync by opening <a href="teacher.html">teacher.html</a> in another tab on this same browser!
+      </div>
+
+      <form id="joinForm" autocomplete="off">
+        <div class="field">
+          <label for="roomCodeInput">Room Code</label>
+          <input
+            type="text"
+            id="roomCodeInput"
+            class="input code-input"
+            placeholder="SNOW"
+            maxlength="6"
+            required
+          />
+        </div>
+
+        <div class="field">
+          <label for="studentNameInput">Your Name <span style="font-weight:500;color:var(--muted);">(optional)</span></label>
+          <input
+            type="text"
+            id="studentNameInput"
+            class="input"
+            placeholder="e.g., Buddy the Elf"
+            maxlength="40"
+          />
+        </div>
+
+        <div class="field hidden" id="teamSelectField">
+          <label for="teamSelect">Pick Your Team <span style="font-weight:500;color:var(--muted);">(optional)</span></label>
+          <select id="teamSelect" class="select">
+            <option value="">Spectator / Whole Class</option>
+          </select>
+        </div>
+
+        <button type="submit" class="btn btn-gold btn-lg btn-block" id="joinBtn">
+          🎅 Enter North Pole Lobby
+        </button>
+      </form>
+      <p id="joinError" class="muted-text hidden" style="color: #fca5a5; font-weight: 700; margin-top: 12px;"></p>
+    </section>
+
+    <!-- LIVE CONNECTED VIEW -->
+    <section id="liveView" class="hidden">
+      <!-- Lobby / Scoreboard View (when no question is pushed) -->
+      <div class="card lobby-card" id="lobbyPanel">
+        <div class="pulse-badge">
+          <span class="pulse-dot"></span>
+          <span id="lobbyStatusText">Waiting for Teacher to Pick a Question...</span>
+        </div>
+        <h2 class="hero-title" style="font-size: 1.9rem; margin-bottom: 4px;" id="lobbyGreeting">
+          Welcome to Reindeer Games!
+        </h2>
+        <p class="muted-text" style="margin: 0;" id="lobbySubText">
+          Questions will appear here automatically as soon as your teacher clicks a tile.
+        </p>
+
+        <div class="student-scoreboard" id="studentScoreboard"></div>
+
+        <div class="mini-board-progress">
+          <div><strong id="progressLabel">0 / 25</strong> questions played this session</div>
+          <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width: 0%;"></div></div>
+        </div>
+
+        <div class="waiting-footer">
+          <button type="button" class="btn btn-ghost btn-sm" id="changeTeamBtn">Change Team</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="leaveRoomBtn">Leave Room</button>
+        </div>
+      </div>
+
+      <!-- Challenge Splash View (shown when teacher activates a Reindeer Games Challenge) -->
+      <div id="challengePanel" class="hidden">
+        <div class="challenge-banner">
+          <div class="challenge-eyebrow" id="sChallengeEyebrow">🦌 REINDEER GAMES CHALLENGE!</div>
+          <div class="challenge-icon" id="sChallengeIcon">⏱️</div>
+          <h2 class="challenge-title" id="sChallengeTitle">Five Second Challenge</h2>
+          <p class="challenge-rule" id="sChallengeRule"></p>
+          <div class="status-pill" style="margin-top: 8px; background: rgba(0,0,0,0.28);">
+            <span class="status-dot"></span>
+            <span id="sChallengeModeText">Bonus Points Round</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Active Question View -->
+      <div class="snow-card question-card hidden" id="questionPanel">
+        <div class="question-meta">
+          <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+            <span class="q-cat-pill" id="sCategoryPill">Category</span>
+            <span class="q-challenge-pill hidden" id="sChallengePill">🦌 Reindeer Games</span>
+          </div>
+          <span class="q-points-pill" id="sPointsPill">100 pts</span>
+        </div>
+
+        <div class="question-text" id="sQuestionText"></div>
+        <div id="sQuestionMedia"></div>
+
+        <!-- Answer box ONLY shown when teacher reveals answer -->
+        <div class="answer-box hidden" id="sAnswerBox">
+          <div class="answer-label">✅ Official Answer</div>
+          <div class="answer-main" id="sAnswerMain"></div>
+          <div class="answer-solution" id="sAnswerSolution"></div>
+        </div>
+      </div>
+
+      <!-- Compact live scoreboard strip underneath active question -->
+      <div class="card hidden" id="miniScoreStrip" style="margin-top: 16px; padding: 12px 16px;">
+        <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;" id="miniScoreRow"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="config.js"></script>
+  <script src="questions.js"></script>
+  <script src="math-render.js"></script>
+  <script src="store.js"></script>
+  <script src="student.js"></script>
+</body>
+</html>
