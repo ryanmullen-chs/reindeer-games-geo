@@ -23,7 +23,8 @@ var SHEET_TABS = {
   TEAMS: "Teams",
   LOG: "GameLog",
   RESULTS: "Results",
-  PARTICIPANTS: "Participants"
+  PARTICIPANTS: "Participants",
+  RESPONSES: "Responses"
 };
 
 var CACHE_TTL_SECONDS = 21600; // 6 hours
@@ -110,6 +111,17 @@ function setupSheets() {
     "studentName",
     "teamName"
   ], "#1E3A8A");
+
+  ensureTab_(ss, SHEET_TABS.RESPONSES, [
+    "timestamp",
+    "sessionId",
+    "roomCode",
+    "questionId",
+    "studentName",
+    "teamName",
+    "responseText",
+    "isCorrect"
+  ], "#7C2D12");
 
   return { ok: true, message: "All tabs initialized." };
 }
@@ -227,6 +239,14 @@ function doGet(e) {
       return jsonOut_({ ok: true, history: history });
     }
 
+    if (action === "responses") {
+      var rRoom = normalizeRoomCode_(params.room);
+      var rSession = String(params.sessionId || "");
+      var rQid = String(params.questionId || "");
+      var responses = getResponsesList_(rRoom, rSession, rQid);
+      return jsonOut_({ ok: true, responses: responses });
+    }
+
     return jsonOut_({ ok: false, error: "UNKNOWN_ACTION", message: "Unknown GET action: " + action });
   } catch (err) {
     return jsonOut_({ ok: false, error: "SERVER_ERROR", message: String(err && err.message ? err.message : err) });
@@ -245,13 +265,13 @@ function doPost(e) {
     var body = JSON.parse(rawBody);
     var action = String(body.action || "");
 
-    // Allow studentJoin with light locking
-    if (action === "studentJoin") {
+    // Allow studentJoin and submitResponse with light locking (no teacher PIN required)
+    if (action === "studentJoin" || action === "submitResponse") {
       locked = lock.tryLock(10000);
       if (!locked) {
         return jsonOut_({ ok: false, error: "BUSY", message: "Server busy, please retry." });
       }
-      return jsonOut_(handleStudentJoin_(body));
+      return jsonOut_(action === "studentJoin" ? handleStudentJoin_(body) : handleSubmitResponse_(body));
     }
 
     // Teacher actions check optional PIN if configured in Script Properties
@@ -606,6 +626,103 @@ function handleStudentJoin_(body) {
   return { ok: true, state: state, count: list.length };
 }
 
+function handleSubmitResponse_(body) {
+  ensureAllTabsReady_();
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var roomCode = normalizeRoomCode_(body.roomCode);
+  if (!roomCode) {
+    return { ok: false, error: "MISSING_ROOM", message: "Room code required." };
+  }
+  var state = getRoomState_(roomCode);
+  if (!state) {
+    return { ok: false, error: "NOT_FOUND", message: "Room " + roomCode + " not found." };
+  }
+
+  var questionId = String(body.questionId || state.activeQuestionId || "").trim();
+  if (!questionId) {
+    return { ok: false, error: "NO_QUESTION", message: "No active question." };
+  }
+
+  var studentName = String(body.studentName || "Elf Student").trim().substring(0, 40) || "Elf Student";
+  var teamName = String(body.teamName || "Spectator").trim().substring(0, 40) || "Spectator";
+  var responseText = String(body.responseText || "").trim().substring(0, 120);
+  var isCorrect = !!body.isCorrect;
+  var nowIso = new Date().toISOString();
+
+  var rSheet = ss.getSheetByName(SHEET_TABS.RESPONSES);
+  rSheet.appendRow([nowIso, state.sessionId, roomCode, questionId, studentName, teamName, responseText, isCorrect]);
+
+  var list = getResponsesList_(roomCode, state.sessionId, questionId);
+  var keyName = studentName.toLowerCase();
+  var updated = false;
+  for (var i = 0; i < list.length; i++) {
+    if (list[i].studentName.toLowerCase() === keyName) {
+      list[i].teamName = teamName;
+      list[i].responseText = responseText;
+      list[i].isCorrect = isCorrect;
+      list[i].timestamp = nowIso;
+      updated = true;
+      break;
+    }
+  }
+  if (!updated) {
+    list.push({
+      studentName: studentName,
+      teamName: teamName,
+      responseText: responseText,
+      isCorrect: isCorrect,
+      timestamp: nowIso
+    });
+  }
+  cacheResponses_(roomCode, state.sessionId, questionId, list);
+  return { ok: true, responses: list };
+}
+
+function cacheResponses_(roomCode, sessionId, questionId, list) {
+  try {
+    CacheService.getScriptCache().put(
+      "rg_resp_" + roomCode + "_" + sessionId + "_" + questionId,
+      JSON.stringify(list),
+      CACHE_TTL_SECONDS
+    );
+  } catch (ignore) {}
+}
+
+function getResponsesList_(roomCode, sessionId, questionId) {
+  if (!roomCode || !sessionId || !questionId) return [];
+  var cache = CacheService.getScriptCache();
+  var key = "rg_resp_" + roomCode + "_" + sessionId + "_" + questionId;
+  var cached = cache.get(key);
+  if (cached) {
+    try { return JSON.parse(cached); } catch (ignore) {}
+  }
+
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName(SHEET_TABS.RESPONSES);
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  var rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, 8).getValues();
+  var byName = {};
+  for (var i = 0; i < rows.length; i++) {
+    if (
+      String(rows[i][1]) === sessionId &&
+      normalizeRoomCode_(rows[i][2]) === roomCode &&
+      String(rows[i][3]) === questionId
+    ) {
+      var name = String(rows[i][4] || "Elf Student");
+      byName[name.toLowerCase()] = {
+        timestamp: String(rows[i][0] || ""),
+        studentName: name,
+        teamName: String(rows[i][5] || "Spectator"),
+        responseText: String(rows[i][6] || ""),
+        isCorrect: rows[i][7] === true || String(rows[i][7]).toUpperCase() === "TRUE"
+      };
+    }
+  }
+  var list = Object.keys(byName).map(function (k) { return byName[k]; });
+  cacheResponses_(roomCode, sessionId, questionId, list);
+  return list;
+}
+
 /* ==================== SHEET HELPERS ==================== */
 
 function ensureAllTabsReady_() {
@@ -615,7 +732,8 @@ function ensureAllTabsReady_() {
     !ss.getSheetByName(SHEET_TABS.TEAMS) ||
     !ss.getSheetByName(SHEET_TABS.LOG) ||
     !ss.getSheetByName(SHEET_TABS.RESULTS) ||
-    !ss.getSheetByName(SHEET_TABS.PARTICIPANTS)
+    !ss.getSheetByName(SHEET_TABS.PARTICIPANTS) ||
+    !ss.getSheetByName(SHEET_TABS.RESPONSES)
   ) {
     setupSheets();
   }

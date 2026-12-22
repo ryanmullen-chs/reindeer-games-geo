@@ -385,6 +385,56 @@ window.REINDEER_DATA = {
     }
   ],
 
+  acceptedAnswers: {
+    "basics-100": ["20", "x=20"],
+    "basics-200": ["x=7,ab=25", "7,25", "x=7ab=25", "ab=25", "25", "x=7andab=25"],
+    "basics-300": ["88", "88,x=20", "x=20,88"],
+    "basics-400": ["(1,2)", "1,2"],
+    "basics-500": ["x=20,95", "20,95", "95,x=20", "95", "x=20;95", "x=20larger=95"],
+    "triangles-100": ["65"],
+    "triangles-200": ["125"],
+    "triangles-300": ["70"],
+    "triangles-400": ["x=10,100", "10,100", "100,x=10", "100", "x=10;100"],
+    "triangles-500": ["5<x<19", "5to19", "between5and19"],
+    "congruence-100": ["sss", "sidesideside"],
+    "congruence-200": ["sas", "sideangleside"],
+    "congruence-300": ["hl", "hypotenuseleg"],
+    "congruence-400": ["asa", "asaverticalangles", "asa,verticalangles", "anglesideangle"],
+    "congruence-500": ["x=9,ta=29", "9,29", "x=9ta=29", "ta=29", "29", "x=9andta=29"],
+    "similarity-100": ["15"],
+    "similarity-200": ["15", "h=15"],
+    "similarity-300": ["8", "x=8"],
+    "similarity-400": ["33", "h=33"],
+    "similarity-500": ["15", "bc=15"],
+    "radicals-100": ["4sqrt(3)", "4sqrt3"],
+    "radicals-200": ["15sqrt(2)", "15sqrt2"],
+    "radicals-300": ["12sqrt(15)", "12sqrt15"],
+    "radicals-400": ["24sqrt(5)", "24sqrt5"],
+    "radicals-500": ["2sqrt(6)", "2sqrt6"]
+  },
+
+  normalizeAnswer(raw) {
+    return String(raw || "")
+      .toLowerCase()
+      .replace(/√/g, "sqrt")
+      .replace(/\\sqrt/g, "sqrt")
+      .replace(/[{}]/g, "")
+      .replace(/[°$]/g, "")
+      .replace(/\b(degrees?|deg|miles?|feet|ft|inches|inch|in)\b/g, "")
+      .replace(/\s+/g, "")
+      .trim();
+  },
+
+  checkAnswer(questionId, rawInput) {
+    const norm = this.normalizeAnswer(rawInput);
+    if (!norm) return false;
+    const accepted = this.acceptedAnswers[questionId] || [];
+    if (accepted.includes(norm)) return true;
+    // Also accept "4sqrt(3)" if student typed "4*sqrt(3)"
+    const noMul = norm.replace(/\*/g, "");
+    return accepted.includes(noMul);
+  },
+
   getQuestionById(id) {
     return this.questions.find((q) => q.id === id) || null;
   },

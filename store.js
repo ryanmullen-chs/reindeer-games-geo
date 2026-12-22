@@ -18,6 +18,7 @@
   const LS_LOCAL_LOGS = LS_PREFIX + "local_logs";
   const LS_LOCAL_HISTORY = LS_PREFIX + "local_history";
   const LS_LOCAL_PARTS = LS_PREFIX + "local_participants";
+  const LS_LOCAL_RESPONSES = LS_PREFIX + "local_responses";
 
   const channel =
     typeof BroadcastChannel !== "undefined"
@@ -441,6 +442,53 @@
         return { ok: true, participants: list, count: list.length };
       }
       return await gasGet({ action: "participants", room: normalizeRoom(roomCode), sessionId });
+    },
+
+    async submitResponse({ roomCode, sessionId, questionId, studentName, teamName, responseText, isCorrect }) {
+      const code = normalizeRoom(roomCode);
+      if (!isLiveMode()) {
+        const all = safeParse(localStorage.getItem(LS_LOCAL_RESPONSES), {});
+        const key = `${code}__${sessionId}__${questionId}`;
+        const list = all[key] || [];
+        const cleanName = String(studentName || "Elf Student").trim() || "Elf Student";
+        const entry = {
+          studentName: cleanName,
+          teamName: String(teamName || "Spectator"),
+          responseText: String(responseText || "").trim(),
+          isCorrect: !!isCorrect,
+          timestamp: new Date().toISOString()
+        };
+        const idx = list.findIndex((r) => r.studentName.toLowerCase() === cleanName.toLowerCase());
+        if (idx >= 0) list[idx] = entry;
+        else list.push(entry);
+        all[key] = list;
+        localStorage.setItem(LS_LOCAL_RESPONSES, JSON.stringify(all));
+        if (channel) {
+          try {
+            channel.postMessage({ type: "RESPONSE_UPDATE", roomCode: code, sessionId, questionId, responses: list });
+          } catch {}
+        }
+        return { ok: true, responses: list, mode: "local" };
+      }
+      return await gasPost({
+        action: "submitResponse",
+        roomCode: code,
+        questionId,
+        studentName,
+        teamName,
+        responseText,
+        isCorrect: !!isCorrect
+      });
+    },
+
+    async getResponses(roomCode, sessionId, questionId) {
+      const code = normalizeRoom(roomCode);
+      if (!isLiveMode()) {
+        const all = safeParse(localStorage.getItem(LS_LOCAL_RESPONSES), {});
+        const list = all[`${code}__${sessionId}__${questionId}`] || [];
+        return { ok: true, responses: list, mode: "local" };
+      }
+      return await gasGet({ action: "responses", room: code, sessionId, questionId });
     },
 
     async verifyPin(pin) {

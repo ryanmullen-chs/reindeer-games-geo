@@ -83,6 +83,10 @@
     togglePreviewBtn: document.getElementById("togglePreviewBtn"),
     mAnswerMain: document.getElementById("mAnswerMain"),
     mAnswerSolution: document.getElementById("mAnswerSolution"),
+    mResponsesPanel: document.getElementById("mResponsesPanel"),
+    mResponsesSummary: document.getElementById("mResponsesSummary"),
+    toggleResponsesBtn: document.getElementById("toggleResponsesBtn"),
+    mResponsesList: document.getElementById("mResponsesList"),
     revealAnswerBtn: document.getElementById("revealAnswerBtn"),
     openChallengeFromQBtn: document.getElementById("openChallengeFromQBtn"),
     repushBtn: document.getElementById("repushBtn"),
@@ -136,6 +140,9 @@
   let gameState = null; // Current live session state
   let activeQ = null; // Question object currently open in modal
   let teacherPreviewShown = false; // Projector-safe: hidden by default on every question
+  let responsesResultsShown = false; // Projector-safe: hide student correctness/text by default
+  let currentResponses = [];
+  let responsePollTimer = null;
   let lastHistoryRows = [];
   let localLogs = [];
   let hostPollTimer = null;
@@ -622,6 +629,8 @@
   function openQuestionModal(q) {
     activeQ = q;
     teacherPreviewShown = false; // Always start projector-safe when opening a question
+    responsesResultsShown = false;
+    currentResponses = [];
     el.questionModal.classList.remove("hidden");
 
     if (gameState.challengeActive && q.challenge) {
@@ -677,8 +686,89 @@
     el.mAnswerMain.innerHTML = q.answer;
     el.mAnswerSolution.innerHTML = q.solution;
     syncRevealUi();
+    renderResponsesPanel();
+    startResponsePolling();
 
     MathUI.render(el.mQuestionSection);
+  }
+
+  function renderResponsesPanel() {
+    const count = currentResponses.length;
+    if (responsesResultsShown) {
+      const correctCount = currentResponses.filter((r) => r.isCorrect).length;
+      const wrongCount = count - correctCount;
+      el.mResponsesSummary.textContent = count
+        ? `📥 Student Responses: ✅ ${correctCount} Correct · ❌ ${wrongCount} Incorrect`
+        : "📥 Student Responses (0 submitted)";
+      el.toggleResponsesBtn.textContent = "🙈 Hide Results";
+    } else {
+      el.mResponsesSummary.textContent = `📥 Student Responses (${count} submitted — Projector-Safe)`;
+      el.toggleResponsesBtn.textContent = "👁️ Show Correct / Incorrect";
+    }
+
+    if (count === 0) {
+      el.mResponsesList.innerHTML = `<span class="muted-text" style="color:#64748b;">Waiting for students to submit answers...</span>`;
+      return;
+    }
+
+    el.mResponsesList.innerHTML = currentResponses
+      .map((r) => {
+        const teamLabel = r.teamName && r.teamName !== "Spectator" ? ` (${MathUI.escapeHtml(r.teamName)})` : "";
+        if (!responsesResultsShown) {
+          return `
+            <div class="response-chip">
+              <span>${MathUI.escapeHtml(r.studentName)}${teamLabel}</span>
+              <span class="resp-badge">✓ Submitted</span>
+            </div>
+          `;
+        }
+        return `
+          <div class="response-chip ${r.isCorrect ? "is-correct" : "is-wrong"}">
+            <span>${r.isCorrect ? "✅" : "❌"} <strong>${MathUI.escapeHtml(r.studentName)}</strong>${teamLabel}</span>
+            <span class="resp-answer">${MathUI.escapeHtml(r.responseText)}</span>
+          </div>
+        `;
+      })
+      .join("");
+  }
+
+  async function pollResponsesOnce() {
+    if (!gameState || !activeQ) return;
+    try {
+      const res = await Store.getResponses(gameState.roomCode, gameState.sessionId, activeQ.id);
+      if (res && res.ok && Array.isArray(res.responses)) {
+        currentResponses = res.responses;
+        renderResponsesPanel();
+      }
+    } catch {}
+  }
+
+  function startResponsePolling() {
+    stopResponsePolling();
+    pollResponsesOnce();
+    responsePollTimer = setInterval(pollResponsesOnce, 2500);
+    if (Store.channel) {
+      Store.channel.onmessage = (evt) => {
+        if (
+          evt.data &&
+          evt.data.type === "RESPONSE_UPDATE" &&
+          gameState &&
+          activeQ &&
+          Store.normalizeRoom(evt.data.roomCode) === gameState.roomCode &&
+          evt.data.questionId === activeQ.id
+        ) {
+          currentResponses = evt.data.responses || [];
+          renderResponsesPanel();
+        }
+      };
+    }
+  }
+
+  function stopResponsePolling() {
+    if (responsePollTimer) {
+      clearInterval(responsePollTimer);
+      responsePollTimer = null;
+    }
   }
 
   function syncRevealUi() {
@@ -773,6 +863,7 @@
 
   async function returnToBoard(markUsed) {
     stopStopwatchLoop();
+    stopResponsePolling();
     const q = activeQ;
     const nextUsed = new Set((gameState && gameState.usedIds) || []);
     if (markUsed && q) nextUsed.add(q.id);
@@ -780,6 +871,8 @@
     el.questionModal.classList.add("hidden");
     activeQ = null;
     teacherPreviewShown = false;
+    responsesResultsShown = false;
+    currentResponses = [];
 
     try {
       const res = await Store.updateState({
@@ -1185,6 +1278,12 @@
     teacherPreviewShown = !teacherPreviewShown;
     syncRevealUi();
     if (teacherPreviewShown) MathUI.render(el.mAnswerBody);
+  });
+
+  // Local projector-safe student responses toggle
+  el.toggleResponsesBtn.addEventListener("click", () => {
+    responsesResultsShown = !responsesResultsShown;
+    renderResponsesPanel();
   });
 
   // Question Modal Controls

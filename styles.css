@@ -1060,6 +1060,104 @@ button, input, select, textarea {
   background: rgba(245, 158, 11, 0.28);
 }
 
+/* ---------- Student Answer Input & Teacher Responses Panel ---------- */
+.student-response-box {
+  margin-top: 18px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: #f8fafc;
+  border: 1.5px solid #cbd5e1;
+}
+
+.student-response-label {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: var(--evergreen-900);
+  margin-bottom: 8px;
+}
+
+.student-response-row {
+  display: flex;
+  gap: 8px;
+}
+
+.student-response-hint {
+  margin-top: 8px;
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+}
+
+.responses-panel {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: #f8fafc;
+  border: 1.5px solid #cbd5e1;
+  color: var(--ink);
+}
+
+.responses-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.responses-title {
+  font-size: 0.82rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-soft);
+}
+
+.responses-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.response-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  background: #e2e8f0;
+  color: var(--ink);
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.response-chip .resp-badge {
+  font-size: 0.75rem;
+  color: #475569;
+  font-weight: 800;
+}
+
+.response-chip.is-correct {
+  background: #dcfce7;
+  border: 1.5px solid #16a34a;
+  color: #14532d;
+}
+
+.response-chip.is-wrong {
+  background: #fee2e2;
+  border: 1.5px solid #dc2626;
+  color: #7f1d1d;
+}
+
+.response-chip .resp-answer {
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.75);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.82rem;
+}
+
 .answer-main {
   font-size: clamp(1.25rem, 2.2vw, 1.65rem);
   font-weight: 800;

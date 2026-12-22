@@ -151,6 +151,24 @@
         <div class="question-text" id="sQuestionText"></div>
         <div id="sQuestionMedia"></div>
 
+        <!-- Student Response Input -->
+        <form id="sResponseForm" class="student-response-box" autocomplete="off">
+          <label for="sResponseInput" class="student-response-label">✏️ Your Answer</label>
+          <div class="student-response-row">
+            <input
+              type="text"
+              id="sResponseInput"
+              class="input input-light"
+              placeholder="Type your answer (e.g., 20, 4sqrt(3), (1, 2), SSS)..."
+              maxlength="120"
+            />
+            <button type="submit" class="btn btn-crimson" id="sSubmitResponseBtn">Submit</button>
+          </div>
+          <div class="student-response-hint" id="sResponseStatus">
+            Tip: For square roots, you can type <code>sqrt</code> (example: <code>4sqrt(3)</code>).
+          </div>
+        </form>
+
         <!-- Answer box ONLY shown when teacher reveals answer -->
         <div class="answer-box hidden" id="sAnswerBox">
           <div class="answer-label">✅ Official Answer</div>

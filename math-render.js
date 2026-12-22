@@ -99,7 +99,7 @@ window.ReindeerMath = {
           <text x="405" y="121" text-anchor="middle" font-size="17" font-weight="800" fill="${crimson}">(3x + 28)°</text>
         `;
 
-      // Parallel lines with arrows cut by transversal, same-side interior (4x+15)° and (2x+45)°
+      // Parallel lines with arrows cut by transversal, same-side interior (2x+45)° [acute=85°] and (4x+15)° [obtuse=95°]
       case "basics-500":
         return `
           <line x1="75" y1="68" x2="485" y2="68" stroke="${strokeMain}" stroke-width="3.2" />
@@ -112,8 +112,8 @@ window.ReindeerMath = {
           <!-- Same-side interior arcs (right side between lines) -->
           <path d="M 278,68 A 28,28 0 0 1 264,90" fill="none" stroke="${crimson}" stroke-width="2.5" />
           <path d="M 308,143 A 28,28 0 0 1 354,164" fill="none" stroke="${crimson}" stroke-width="2.5" />
-          <text x="342" y="96" text-anchor="middle" font-size="16.5" font-weight="800" fill="${crimson}">(4x + 15)°</text>
-          <text x="392" y="150" text-anchor="middle" font-size="16.5" font-weight="800" fill="${crimson}">(2x + 45)°</text>
+          <text x="342" y="96" text-anchor="middle" font-size="16.5" font-weight="800" fill="${crimson}">(2x + 45)°</text>
+          <text x="392" y="150" text-anchor="middle" font-size="16.5" font-weight="800" fill="${crimson}">(4x + 15)°</text>
         `;
 
       // Triangle with extended side: exterior angle ?, remote interior 52° and 73°

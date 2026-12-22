@@ -49,6 +49,10 @@
     sPointsPill: document.getElementById("sPointsPill"),
     sQuestionText: document.getElementById("sQuestionText"),
     sQuestionMedia: document.getElementById("sQuestionMedia"),
+    sResponseForm: document.getElementById("sResponseForm"),
+    sResponseInput: document.getElementById("sResponseInput"),
+    sSubmitResponseBtn: document.getElementById("sSubmitResponseBtn"),
+    sResponseStatus: document.getElementById("sResponseStatus"),
     sAnswerBox: document.getElementById("sAnswerBox"),
     sAnswerMain: document.getElementById("sAnswerMain"),
     sAnswerSolution: document.getElementById("sAnswerSolution"),
@@ -63,6 +67,8 @@
   let lastSessionId = "";
   let lastVersion = -1;
   let lastState = null;
+  let lastQuestionKey = "";
+  let submittedAnswers = {}; // keyed by `${sessionId}__${questionId}`
   let pollTimer = null;
   let isPolling = false;
 
@@ -229,6 +235,30 @@
     if (activeQ.diagram) mediaHtml += MathUI.buildDiagramSvg(activeQ.diagram);
     el.sQuestionMedia.innerHTML = mediaHtml;
 
+    // Student Response Input state for this question
+    const qKey = `${state.sessionId}__${activeQ.id}`;
+    const savedResp = submittedAnswers[qKey] || null;
+    if (qKey !== lastQuestionKey) {
+      lastQuestionKey = qKey;
+      el.sResponseInput.value = savedResp ? savedResp.text : "";
+    }
+    el.sResponseInput.disabled = !!state.answerRevealed;
+    el.sSubmitResponseBtn.disabled = !!state.answerRevealed;
+
+    if (state.answerRevealed) {
+      if (savedResp) {
+        el.sResponseStatus.innerHTML = savedResp.isCorrect
+          ? `<span style="color:#15803d;font-weight:800;">🎉 Your answer (${MathUI.escapeHtml(savedResp.text)}) is Correct!</span>`
+          : `<span style="color:#b91c1c;font-weight:800;">📝 You submitted: ${MathUI.escapeHtml(savedResp.text)}</span>`;
+      } else {
+        el.sResponseStatus.textContent = "Answer revealed by teacher.";
+      }
+    } else if (savedResp) {
+      el.sResponseStatus.innerHTML = `<span style="color:#0f291e;font-weight:700;">✅ Submitted: <strong>${MathUI.escapeHtml(savedResp.text)}</strong> (you can edit &amp; resubmit until revealed)</span>`;
+    } else {
+      el.sResponseStatus.innerHTML = `Tip: For square roots, you can type <code>sqrt</code> (example: <code>4sqrt(3)</code>).`;
+    }
+
     // Strictly hide Answer & Solution until teacher reveals!
     if (state.answerRevealed) {
       el.sAnswerBox.classList.remove("hidden");
@@ -368,6 +398,43 @@
   el.joinForm.addEventListener("submit", (e) => {
     e.preventDefault();
     enterRoom(el.roomCodeInput.value, el.studentNameInput.value, el.teamSelect.value, true);
+  });
+
+  el.sResponseForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!lastState || !lastState.activeQuestionId || lastState.answerRevealed) return;
+    const text = el.sResponseInput.value.trim();
+    if (!text) return;
+
+    const qId = lastState.activeQuestionId;
+    const isCorrect = Data.checkAnswer(qId, text);
+    const qKey = `${lastState.sessionId}__${qId}`;
+
+    el.sSubmitResponseBtn.disabled = true;
+    el.sSubmitResponseBtn.textContent = "Sending...";
+    try {
+      const res = await Store.submitResponse({
+        roomCode: currentRoom,
+        sessionId: lastState.sessionId,
+        questionId: qId,
+        studentName: studentName || "Elf Student",
+        teamName: selectedTeamName || "Spectator",
+        responseText: text,
+        isCorrect
+      });
+      if (res && res.ok) {
+        submittedAnswers[qKey] = { text, isCorrect };
+        el.sResponseStatus.innerHTML = `<span style="color:#0f291e;font-weight:700;">✅ Submitted: <strong>${MathUI.escapeHtml(text)}</strong> (you can edit &amp; resubmit until revealed)</span>`;
+        Store.toast("Answer submitted!", "success");
+      } else {
+        Store.toast((res && res.message) || "Could not submit answer.", "error");
+      }
+    } catch {
+      Store.toast("Network error submitting answer.", "error");
+    } finally {
+      el.sSubmitResponseBtn.disabled = !!(lastState && lastState.answerRevealed);
+      el.sSubmitResponseBtn.textContent = "Submit";
+    }
   });
 
   el.leaveRoomBtn.addEventListener("click", () => {

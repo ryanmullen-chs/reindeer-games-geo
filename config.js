@@ -12,10 +12,10 @@
  */
 window.REINDEER_CONFIG = {
   // Example: "https://script.google.com/macros/s/AKfycbx.../exec"
-  APPS_SCRIPT_URL: "https://script.google.com/macros/s/AKfycbyp4vAM9B-i2_aYt5vEAj0Dahs1UTQgLrPmHsgXShD9TahEWUvcrIPAyJ8Lll74VnNN/exec",
+  APPS_SCRIPT_URL: "",
 
   // Optional: URL to your Google Sheet (used only for the "Open Sheet" shortcut button on teacher.html)
-  GOOGLE_SHEET_URL: "https://docs.google.com/spreadsheets/d/1POuAXT9iWW4I5aHfUqLP_rAd4t6zKwpf1RPZGPq15dc/edit?usp=sharing",
+  GOOGLE_SHEET_URL: "",
 
   // Polling interval (ms) for student screens syncing live state
   STUDENT_POLL_MS: 2200,
